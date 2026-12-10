@@ -2,13 +2,13 @@ const path = require("path");
 const { CompositeDisposable } = require("lumine");
 
 describe("bookmarks file opening actions", () => {
-  let view, editor, layer, window, pane, leases, external;
+  let main, view, editor, layer, window, pane, leases, external;
   const filename = path.join(__dirname, "fixtures", "sample.js");
 
   beforeEach(async () => {
     jasmine.useRealClock();
     jasmine.attachToDOM(lumine.workspace.getElement());
-    await lumine.packages.activatePackage("bookmarks");
+    ({ mainModule: main } = await lumine.packages.activatePackage("bookmarks"));
     external = (await lumine.packages.activatePackage("open-external")).mainModule;
     editor = await lumine.workspace.open(filename, { opener: "text-editor" });
     layer = editor.addMarkerLayer();
@@ -20,7 +20,7 @@ describe("bookmarks file opening actions", () => {
     pane = lumine.workspace.getActivePane().splitRight();
     pane.activate();
     const BookmarksView = require("../lib/bookmarks-view");
-    view = new BookmarksView([{ editor, markerLayer: layer }], window);
+    view = new BookmarksView([{ editor, markerLayer: layer }], window, () => main.getLauncher());
     leases = new CompositeDisposable();
     await view.show();
   });
@@ -54,16 +54,13 @@ describe("bookmarks file opening actions", () => {
 
   it("passes the bookmarked position and captured pane to Launcher on Alt-click", async () => {
     await lumine.packages.deactivatePackage("launcher");
-    const choose = jasmine.createSpy("choose opener");
-    leases.add(
-      lumine.commands.add("lumine-workspace", {
-        "launcher:open": (event) => {
-          event.stopPropagation();
-          choose(event.detail);
-        },
-      }),
-    );
+    const retired = jasmine.createSpy("retired launcher").and.resolveTo();
+    const choose = jasmine.createSpy("choose opener").and.resolveTo();
+    leases.add(lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: choose }));
+    const retiredEdge = lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: retired });
+    retiredEdge.dispose();
     expect((await click({ altKey: true })).status).toBe("success");
+    expect(retired).not.toHaveBeenCalled();
     expect(choose).toHaveBeenCalledOnceWith({
       path: filename,
       initialLine: 1,
