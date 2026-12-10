@@ -2,33 +2,28 @@ const path = require("path");
 const { CompositeDisposable } = require("lumine");
 
 describe("bookmarks file opening actions", () => {
-  let main, view, editor, layer, window, pane, leases, external;
+  let view, window, pane, leases;
   const filename = path.join(__dirname, "fixtures", "sample.js");
 
   beforeEach(async () => {
     jasmine.useRealClock();
     jasmine.attachToDOM(lumine.workspace.getElement());
-    ({ mainModule: main } = await lumine.packages.activatePackage("bookmarks"));
-    external = (await lumine.packages.activatePackage("open-external")).mainModule;
-    editor = await lumine.workspace.open(filename, { opener: "text-editor" });
-    layer = editor.addMarkerLayer();
-    layer.markBufferRange([
-      [1, 0],
-      [1, 1],
-    ]);
+    const { mainModule } = await lumine.packages.activatePackage("bookmarks");
+    const editor = await lumine.workspace.open(filename, { opener: "text-editor" });
+    editor.setCursorBufferPosition([1, 0]);
+    lumine.commands.dispatch(editor.element, "bookmarks:toggle-bookmark");
     window = lumine.workspace.getMainWindow();
     pane = lumine.workspace.getActivePane().splitRight();
     pane.activate();
-    const BookmarksView = require("../lib/bookmarks-view");
-    view = new BookmarksView([{ editor, markerLayer: layer }], window, () => main.getLauncher());
     leases = new CompositeDisposable();
-    await view.show();
+    await lumine.commands.dispatch(lumine.workspace.getElement(), "bookmarks:view-all");
+    view = mainModule.bookmarksView;
   });
 
   afterEach(async () => {
     leases.dispose();
     await view.selectListHost.destroy();
-    layer.destroy();
+    await lumine.packages.deactivatePackage("bookmarks");
   });
 
   async function click(modifiers) {
@@ -93,14 +88,38 @@ describe("bookmarks file opening actions", () => {
     });
   }
 
-  it("routes the system gestures through the registered external handlers", async () => {
-    const open = spyOn(external, "openExternal").and.resolveTo("");
-    const show = spyOn(external, "showInFolder").and.resolveTo("");
+  it("routes system gestures through a substitute service and drops retired providers", async () => {
+    await lumine.packages.deactivatePackage("open-external");
+    const workspaceOpen = spyOn(lumine.workspace, "open");
+    const open = jasmine.createSpy("open externally").and.resolveTo("");
+    const show = jasmine.createSpy("show in folder").and.resolveTo("");
+    const retired = jasmine.createSpy("retired provider").and.resolveTo("");
+    const serviceHub = lumine.packages.serviceHub;
+    const edge = serviceHub.provide("open-external", "1.0.0", {
+      openExternal: open,
+      showInFolder: show,
+    });
+    leases.add(edge);
+    const retiredEdge = serviceHub.provide("open-external", "1.0.0", {
+      openExternal: retired,
+      showInFolder: retired,
+    });
+    retiredEdge.dispose();
+
     expect((await click({ ctrlKey: true, altKey: true })).status).toBe("success");
     await view.show();
     expect((await click({ altKey: true, shiftKey: true })).status).toBe("success");
     expect(open).toHaveBeenCalledOnceWith(filename);
     expect(show).toHaveBeenCalledOnceWith(filename);
+    expect(retired).not.toHaveBeenCalled();
+
+    edge.dispose();
+    await view.show();
+    await expectAsync(
+      view.selectList.runAction("bookmarks:open-selected-external"),
+    ).toBeRejectedWithError("The Open External service is not available.");
+    expect(open).toHaveBeenCalledOnceWith(filename);
+    expect(workspaceOpen).not.toHaveBeenCalled();
   });
 
   it("keeps an unsaved bookmark's primary navigation and makes file alternatives unavailable", async () => {

@@ -65,6 +65,7 @@ lumine-text-editor .line.bookmarked {
 
 - [`bookmarks`](docs/bookmarks.md): provided to expose the list of bookmarks to any package that wants to know about them.
 - `launcher`: consumed to choose an opener for a bookmarked file at its saved position.
+- `open-external`: consumed to open a bookmarked file in its default application or reveal it in the file manager.
 
 ## Contributing
 

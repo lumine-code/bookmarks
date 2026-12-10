@@ -37,7 +37,8 @@ describe("Bookmarks command availability", () => {
   });
   it("does not open a bookmark whose editor disappears during file validation", async () => {
     const View = require("../lib/bookmarks-view");
-    view = new View([]);
+    const openExternal = jasmine.createSpy("open externally");
+    view = new View([], undefined, { getOpenExternal: () => ({ openExternal }) });
     spyOn(editor, "getPath").and.returnValue(__filename);
     const marker = editor.markBufferRange([
       [0, 0],
@@ -49,12 +50,11 @@ describe("Bookmarks command availability", () => {
         finish = resolve;
       }),
     );
-    spyOn(lumine.workspace, "open").and.resolveTo();
     const running = view.performFileAction({ editor, marker }, "external");
     editor.destroy();
     finish({ isFile: () => true });
     await running;
-    expect(lumine.workspace.open).not.toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
   });
   it("declines the primary action for a stale bookmarked editor", async () => {
     const View = require("../lib/bookmarks-view");
