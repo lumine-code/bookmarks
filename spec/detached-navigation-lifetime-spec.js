@@ -61,5 +61,47 @@ describe("Bookmark navigation presentation lifetime", () => {
       expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 0]);
       if (stage === "show") expect(focus).not.toHaveBeenCalled();
     });
+
+    it(`leaves an unrelated window focused when native ${stage} finishes late`, async () => {
+      const workspace = lumine.workspace;
+      jasmine.attachToDOM(workspace.getElement());
+      const editor = await workspace.open();
+      editor.setText("one\ntwo\n");
+      editor.setCursorBufferPosition([0, 0]);
+      const marker = editor.markBufferRange([
+        [1, 0],
+        [1, 3],
+      ]);
+      const target = workspace.getMainWindow();
+      const unrelated = await workspace.openEditorWindow({ show: false });
+      const actualFocus = spyOn(workspace, "getFocusedWindow").and.returnValue(target);
+      const BookmarksView = require("../lib/bookmarks-view");
+      view = new BookmarksView([], target);
+      const entered = Promise.withResolvers();
+      const gate = Promise.withResolvers();
+      const focus = spyOn(target, "focus").and.resolveTo();
+      const show = spyOn(target, "show").and.resolveTo();
+      (stage === "show" ? show : focus).and.callFake(() => {
+        entered.resolve();
+        return gate.promise;
+      });
+
+      const opening = view.openBookmark({ editor, marker });
+      try {
+        await Promise.race([
+          entered.promise,
+          opening.then(() => {
+            throw new Error(`Bookmark navigation finished before native ${stage}`);
+          }),
+        ]);
+        actualFocus.and.returnValue(unrelated);
+      } finally {
+        gate.resolve();
+        await opening;
+      }
+
+      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+      if (stage === "show") expect(focus).not.toHaveBeenCalled();
+    });
   }
 });

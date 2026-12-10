@@ -86,7 +86,11 @@ describe("Bookmarks view", () => {
 
         expect(lumine.workspace.getActiveTextEditor()).toEqual(editor);
         expect(editor.getCursorBufferPosition()).toEqual([8, 0]);
-        expect(open).toHaveBeenCalledWith(editor, { searchAllPanes: true });
+        expect(open).toHaveBeenCalledTimes(1);
+        const [opened, options] = open.calls.mostRecent().args;
+        expect(opened).toBe(editor);
+        expect(options.searchAllPanes).toBeTrue();
+        expect(typeof options.signal?.aborted).toBe("boolean");
       });
 
       it("searches for the bookmark among all panes and editors", async () => {
