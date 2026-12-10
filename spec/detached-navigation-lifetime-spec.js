@@ -6,27 +6,57 @@ describe("Bookmark navigation presentation lifetime", () => {
     await lumine.workspace.discardEditorWindows();
   });
 
-  it("navigates to a live bookmark in another presentation", async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
-    const editor = await lumine.workspace.open();
+  it("selects a bookmark in the focused window without native show or focus", async () => {
+    const workspace = lumine.workspace;
+    jasmine.attachToDOM(workspace.getElement());
+    const editor = await workspace.open();
     editor.setText("one\ntwo\n");
     const marker = editor.markBufferRange([
       [1, 0],
       [1, 3],
     ]);
-    const extra = await lumine.workspace.openEditorWindow({ show: false });
-    await lumine.workspace.movePaneItem(editor, {
-      targetPane: extra.getEditorContainer().getActivePane(),
-    });
+    const window = workspace.getMainWindow();
+    spyOn(workspace, "getFocusedWindow").and.returnValue(window);
     const BookmarksView = require("../lib/bookmarks-view");
-    view = new BookmarksView([], lumine.workspace.getMainWindow());
-    const show = spyOn(extra, "show").and.resolveTo();
-    const focus = spyOn(extra, "focus").and.resolveTo();
+    view = new BookmarksView([], window);
+    const show = spyOn(window, "show").and.resolveTo();
+    const focus = spyOn(window, "focus").and.resolveTo();
     await view.openBookmark({ editor, marker });
-    expect(show).toHaveBeenCalled();
-    expect(focus).toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
     expect(editor.getSelectedText()).toBe("two");
   });
+
+  for (const showGainsFocus of [false, true]) {
+    it(`navigates to a bookmark in another window when show ${showGainsFocus ? "gains" : "preserves"} focus`, async () => {
+      const workspace = lumine.workspace;
+      jasmine.attachToDOM(workspace.getElement());
+      const editor = await workspace.open();
+      editor.setText("one\ntwo\n");
+      const marker = editor.markBufferRange([
+        [1, 0],
+        [1, 3],
+      ]);
+      const main = workspace.getMainWindow();
+      const extra = await workspace.openEditorWindow({ show: false });
+      await workspace.movePaneItem(editor, {
+        targetPane: extra.getEditorContainer().getActivePane(),
+      });
+      const activeWindow = spyOn(workspace, "getFocusedWindow").and.returnValue(main);
+      const BookmarksView = require("../lib/bookmarks-view");
+      view = new BookmarksView([], main);
+      const show = spyOn(extra, "show").and.callFake(async () => {
+        if (showGainsFocus) activeWindow.and.returnValue(extra);
+      });
+      const focus = spyOn(extra, "focus").and.resolveTo();
+
+      await view.openBookmark({ editor, marker });
+
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledTimes(showGainsFocus ? 0 : 1);
+      expect(editor.getSelectedText()).toBe("two");
+    });
+  }
 
   for (const stage of ["show", "focus"]) {
     it(`cancels navigation if its editor moves while native ${stage} is pending`, async () => {
@@ -40,6 +70,7 @@ describe("Bookmark navigation presentation lifetime", () => {
       ]);
       const main = lumine.workspace.getMainWindow();
       const extra = await lumine.workspace.openEditorWindow({ show: false });
+      spyOn(lumine.workspace, "getFocusedWindow").and.returnValue(null);
       const BookmarksView = require("../lib/bookmarks-view");
       view = new BookmarksView([], main);
       let entered, release;
@@ -74,7 +105,7 @@ describe("Bookmark navigation presentation lifetime", () => {
       ]);
       const target = workspace.getMainWindow();
       const unrelated = await workspace.openEditorWindow({ show: false });
-      const actualFocus = spyOn(workspace, "getFocusedWindow").and.returnValue(target);
+      const actualFocus = spyOn(workspace, "getFocusedWindow").and.returnValue(null);
       const BookmarksView = require("../lib/bookmarks-view");
       view = new BookmarksView([], target);
       const entered = Promise.withResolvers();
