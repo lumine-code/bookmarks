@@ -56,6 +56,26 @@ describe("Bookmarks command availability", () => {
     await running;
     expect(openExternal).not.toHaveBeenCalled();
   });
+  it("rejects a file action after a bookmark moves to another path and back", async () => {
+    const View = require("../lib/bookmarks-view");
+    const openExternal = jasmine.createSpy("open externally");
+    view = new View([], undefined, { getOpenExternal: () => ({ openExternal }) });
+    const buffer = editor.getBuffer();
+    buffer.setPath(__filename);
+    const marker = editor.markBufferRange([
+      [0, 0],
+      [0, 0],
+    ]);
+    const validation = Promise.withResolvers();
+    spyOn(fs, "stat").and.returnValue(validation.promise);
+    const running = view.performFileAction({ editor, marker }, "external");
+    buffer.setPath(__filename + ".moved");
+    buffer.setPath(__filename);
+    validation.resolve({ isFile: () => true });
+    await running;
+    expect(openExternal).not.toHaveBeenCalled();
+  });
+
   it("declines the primary action for a stale bookmarked editor", async () => {
     const View = require("../lib/bookmarks-view");
     view = new View([]);

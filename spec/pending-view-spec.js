@@ -12,6 +12,17 @@ describe("Bookmarks pending browser display", () => {
     view.hide();
   });
 
+  it("does not reopen a hidden browser after item publication finishes", async () => {
+    const gate = Promise.withResolvers();
+    spyOn(view.selectList, "setItems").and.returnValue(gate.promise);
+    const show = spyOn(view.selectListHost, "show");
+    const showing = view.show();
+    view.hide();
+    gate.resolve();
+    await showing;
+    expect(show).not.toHaveBeenCalled();
+  });
+
   it("does not show a destroyed browser when pending item publication finishes", async () => {
     let release;
     const gate = new Promise((resolve) => (release = resolve));

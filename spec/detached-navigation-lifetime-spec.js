@@ -27,6 +27,32 @@ describe("Bookmark navigation presentation lifetime", () => {
     expect(editor.getSelectedText()).toBe("two");
   });
 
+  it("keeps the picker destination in its original window when its pane is detached", async () => {
+    const workspace = lumine.workspace;
+    jasmine.attachToDOM(workspace.getElement());
+    const editor = await workspace.open(__filename, { opener: "text-editor" });
+    const main = workspace.getMainWindow();
+    const pane = workspace.paneForItem(editor).splitRight({ activate: true });
+    pane.activateItem(workspace.buildTextEditor(), { activatePane: true });
+    const marker = editor.markBufferRange([
+      [0, 0],
+      [0, 0],
+    ]);
+    const BookmarksView = require("../lib/bookmarks-view");
+    view = new BookmarksView([], main);
+    await view.show();
+    expect(view.fileTarget({ editor, marker }).pane).toBe(pane);
+    const extra = await workspace.detachPane(pane);
+    try {
+      expect(pane.getContainer().getWindow()).toBe(extra);
+      expect(view.fileTarget({ editor, marker }).pane).toBe(
+        main.getEditorContainer().getActivePane(),
+      );
+    } finally {
+      await workspace.attachWindow(extra);
+    }
+  });
+
   for (const showGainsFocus of [false, true]) {
     it(`navigates to a bookmark in another window when show ${showGainsFocus ? "gains" : "preserves"} focus`, async () => {
       const workspace = lumine.workspace;

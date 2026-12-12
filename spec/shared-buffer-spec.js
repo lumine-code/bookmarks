@@ -116,6 +116,24 @@ describe("Bookmarks in split editors", () => {
     }
   });
 
+  it("prefers an inactive bookmarked tab in the invoking split without scanning unrelated items", async () => {
+    editor.setCursorBufferPosition([3, 0]);
+    first.toggleBookmark();
+    const pane = lumine.workspace.paneForItem(split);
+    const active = lumine.workspace.buildTextEditor();
+    pane.activateItem(active, { activatePane: true });
+    await lumine.commands.dispatch(active.getElement(), "bookmarks:view-all");
+    const view = main.bookmarksView;
+    const scan = spyOn(pane.getContainer(), "getPaneItems").and.callThrough();
+    const unrelated = main.bookmarksByEditor.get(active);
+    const read = spyOn(unrelated.markerLayer, "getMarkers").and.callThrough();
+    await view.refresh();
+    expect(view.selectList.getItems()).toHaveSize(1);
+    expect(view.selectList.getItems()[0].editor).toBe(split);
+    expect(scan).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("shows a single row in the invoking split and refreshes it once per path or owner change", async () => {
     editor.setCursorBufferPosition([3, 0]);
     first.toggleBookmark();
