@@ -1,11 +1,13 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks for half-open line selections", () => {
   let editor, instance;
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"]) {
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     }
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const pack = await lumine.packages.activatePackage("bookmarks");
     editor = await lumine.workspace.open();
     editor.setText("first\nsecond\nthird");
@@ -20,19 +22,19 @@ describe("Bookmarks for half-open line selections", () => {
       [0, 0],
       [1, 0],
     ]);
-    expect(editor.getSelectedText()).toBe("first\n");
+    assert.equal(editor.getSelectedText(), "first\n");
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
-    expect(following.isDestroyed()).toBe(false);
-    expect(instance.getAllBookmarks().length).toBe(2);
+    assert.equal(following.isDestroyed(), false);
+    assert.equal(instance.getAllBookmarks().length, 2);
   });
 
   it("still toggles an empty selection at column zero on its own line", () => {
     editor.setCursorBufferPosition([1, 0]);
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
     const bookmark = instance.getAllBookmarks()[0];
-    expect(bookmark.getStartBufferPosition().toArray()).toEqual([1, 0]);
+    assert.deepEqual(bookmark.getStartBufferPosition().toArray(), [1, 0]);
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
-    expect(instance.getAllBookmarks().length).toBe(0);
+    assert.equal(instance.getAllBookmarks().length, 0);
   });
 
   it("keeps disjoint selections on adjacent physical lines as separate bookmarks", () => {
@@ -46,9 +48,9 @@ describe("Bookmarks for half-open line selections", () => {
         [1, 4],
       ],
     ]);
-    expect(editor.getSelections().length).toBe(2);
+    assert.equal(editor.getSelections().length, 2);
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
-    expect(instance.getAllBookmarks().length).toBe(2);
+    assert.equal(instance.getAllBookmarks().length, 2);
   });
 
   it("finds the preceding physical line instead of wrapping to a later bookmark", () => {
@@ -61,7 +63,7 @@ describe("Bookmarks for half-open line selections", () => {
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
     editor.setCursorBufferPosition([1, 1]);
     lumine.commands.dispatch(editor.getElement(), "bookmarks:jump-to-previous-bookmark");
-    expect(editor.getSelectedText()).toBe("first\n");
+    assert.equal(editor.getSelectedText(), "first\n");
   });
 
   it("labels a whole-line bookmark by its selected line in the picker", async () => {
@@ -72,9 +74,10 @@ describe("Bookmarks for half-open line selections", () => {
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
     await lumine.commands.dispatch(lumine.workspace.getElement(), "bookmarks:view-all");
     const main = lumine.packages.getActivePackage("bookmarks").mainModule;
-    expect(main.bookmarksView.selectList.getItems()[0].filterText).toContain("untitled:1 ");
-    expect(
+    assert.ok(main.bookmarksView.selectList.getItems()[0].filterText.includes("untitled:1 "));
+    assert.equal(
       main.bookmarksView.selectList.getElement().querySelector(".primary-text").textContent,
-    ).toBe("untitled:1");
+      "untitled:1",
+    );
   });
 });

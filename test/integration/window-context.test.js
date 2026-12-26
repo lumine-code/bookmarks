@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("bookmarks pickers in editor windows", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("bookmarks");
   });
   afterEach(async () => {
@@ -25,10 +26,10 @@ describe("bookmarks pickers in editor windows", () => {
       .getElement()
       .querySelector(".bookmarks-view lumine-input-dialog")
       .getModel();
-    expect(remote.getElement().ownerDocument).toBe(extra.getDocument());
+    assert.equal(remote.getElement().ownerDocument, extra.getDocument());
     await local.setQuery("local");
     await remote.setQuery("remote");
-    expect(local.getQuery()).toBe("local");
-    expect(remote.getQuery()).toBe("remote");
+    assert.equal(local.getQuery(), "local");
+    assert.equal(remote.getQuery(), "remote");
   });
 });

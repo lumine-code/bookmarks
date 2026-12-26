@@ -1,19 +1,21 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks for disjoint selections sharing rows", () => {
   let editor, bookmarks;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"]) {
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     }
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const pack = await lumine.packages.activatePackage("bookmarks");
     editor = await lumine.workspace.open();
     editor.setText("alpha\nbeta\ngamma\ndelta");
     bookmarks = pack.mainModule.provideBookmarks().getInstanceForEditor(editor);
   });
 
-  it("includes the final rows of both selections in one bookmark", () => {
+  it("includes the final rows of both selections in one bookmark", (t) => {
     editor.setSelectedBufferRanges([
       [
         [0, 0],
@@ -24,22 +26,25 @@ describe("Bookmarks for disjoint selections sharing rows", () => {
         [2, 5],
       ],
     ]);
-    expect(editor.getSelections().length).toBe(2);
-    const changed = jasmine.createSpy("changed");
+    assert.equal(editor.getSelections().length, 2);
+    const changed = t.mock.fn();
     const subscription = bookmarks.onDidChangeBookmarks(changed);
     try {
       lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
       const markers = bookmarks.getAllBookmarks();
-      expect(markers.length).toBe(1);
+      assert.equal(markers.length, 1);
       const range = markers[0].getBufferRange();
-      expect([range.start.toArray(), range.end.toArray()]).toEqual([
-        [0, 0],
-        [2, 5],
-      ]);
-      expect(changed.calls.count()).toBe(1);
+      assert.deepEqual(
+        [range.start.toArray(), range.end.toArray()],
+        [
+          [0, 0],
+          [2, 5],
+        ],
+      );
+      assert.equal(changed.mock.callCount(), 1);
       lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
-      expect(bookmarks.getAllBookmarks()).toEqual([]);
-      expect(changed.calls.count()).toBe(2);
+      assert.deepEqual(bookmarks.getAllBookmarks(), []);
+      assert.equal(changed.mock.callCount(), 2);
     } finally {
       subscription.dispose();
     }
@@ -60,14 +65,17 @@ describe("Bookmarks for disjoint selections sharing rows", () => {
         [3, 5],
       ],
     ]);
-    expect(editor.getSelections().length).toBe(3);
+    assert.equal(editor.getSelections().length, 3);
     lumine.commands.dispatch(editor.getElement(), "bookmarks:toggle-bookmark");
     const markers = bookmarks.getAllBookmarks();
-    expect(markers.length).toBe(1);
+    assert.equal(markers.length, 1);
     const range = markers[0].getBufferRange();
-    expect([range.start.toArray(), range.end.toArray()]).toEqual([
-      [0, 0],
-      [3, 5],
-    ]);
+    assert.deepEqual(
+      [range.start.toArray(), range.end.toArray()],
+      [
+        [0, 0],
+        [3, 5],
+      ],
+    );
   });
 });

@@ -1,9 +1,11 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const root = path.join(__dirname, "..");
+const root = path.join(__dirname, "../..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
-const manifest = require("../package.json");
+const manifest = require("../../package.json");
 const menus = JSON.parse(read("menus/main.json"));
 
 const submenuNamed = (items, label) => items.find((item) => item.label === label);
@@ -32,7 +34,7 @@ describe("bookmarks package assets", () => {
   it("names every command in the menu", () => {
     const flat = JSON.stringify(menus.menu);
     for (const command of COMMANDS) {
-      expect(flat).toContain(`"${command}"`);
+      assert.ok(flat.includes(`"${command}"`));
     }
   });
 
@@ -40,26 +42,26 @@ describe("bookmarks package assets", () => {
   // with more than one command owns a submenu under Packages.
   it("adds one leaf to Edit and keeps the full surface under Packages", () => {
     const edit = submenuNamed(menus.menu, "Edit");
-    expect(edit.submenu.length).toBe(1);
-    expect(edit.submenu[0].command).toBe("bookmarks:toggle-bookmark");
-    expect(edit.submenu[0].submenu).toBeUndefined();
+    assert.equal(edit.submenu.length, 1);
+    assert.equal(edit.submenu[0].command, "bookmarks:toggle-bookmark");
+    assert.equal(edit.submenu[0].submenu, undefined);
 
     const bookmarks = submenuNamed(submenuNamed(menus.menu, "Packages").submenu, "Bookmarks");
     const items = bookmarks.submenu;
-    expect(items.filter((item) => item.type !== "separator").length).toBe(COMMANDS.length);
-    expect(items[0].type).not.toBe("separator");
-    expect(items[items.length - 1].type).not.toBe("separator");
+    assert.equal(items.filter((item) => item.type !== "separator").length, COMMANDS.length);
+    assert.notEqual(items[0].type, "separator");
+    assert.notEqual(items[items.length - 1].type, "separator");
 
     // Seven commands is past the six that may stay flat.
     const groups = groupsOf(items);
-    expect(groups.length).toBe(3);
+    assert.equal(groups.length, 3);
     for (const group of groups) {
-      expect(group.length).toBeGreaterThan(1);
+      assert.ok(group.length > 1);
     }
   });
 
   it("keeps bookmark actions out of the editor context menu", () => {
-    expect(menus["context-menu"]?.["lumine-text-editor:not([mini])"]).toBeUndefined();
+    assert.equal(menus["context-menu"]?.["lumine-text-editor:not([mini])"], undefined);
   });
 
   // Core renders one .icon-right per line number and uses it as the fold
@@ -70,30 +72,30 @@ describe("bookmarks package assets", () => {
     // the thing being avoided, and naming it there is the point.
     const rules = styles.replace(/\/\*[\s\S]*?\*\//g, "");
 
-    expect(rules).not.toContain(".icon-right");
-    expect(rules).toContain("var(--bookmarks-marker-color");
+    assert.ok(!rules.includes(".icon-right"));
+    assert.ok(rules.includes("var(--bookmarks-marker-color"));
     // Absolute left fixes the horizontal position independently of the number's
     // digit count, without contributing any layout width.
-    expect(rules).toMatch(/padding-left:\s*1\.1em;/);
-    expect(rules).toMatch(/position:\s*absolute;/);
-    expect(rules).toMatch(/left:\s*0\.3em;/);
-    expect(rules).toMatch(/width:\s*0\.5em;/);
+    assert.match(rules, /padding-left:\s*1\.1em;/);
+    assert.match(rules, /position:\s*absolute;/);
+    assert.match(rules, /left:\s*0\.3em;/);
+    assert.match(rules, /width:\s*0\.5em;/);
   });
 
   it("keeps the manifest pointed at lumine-code", () => {
-    expect(manifest.name).toBe("bookmarks");
-    expect(manifest.author).toBe("lumine-code");
-    expect(manifest.repository).toBe("https://github.com/lumine-code/bookmarks");
-    expect(manifest.bugs.url).toBe("https://github.com/lumine-code/bookmarks/issues");
-    expect(manifest.scripts.test).toBe("lumine --test spec");
+    assert.equal(manifest.name, "bookmarks");
+    assert.equal(manifest.author, "lumine-code");
+    assert.equal(manifest.repository, "https://github.com/lumine-code/bookmarks");
+    assert.equal(manifest.bugs.url, "https://github.com/lumine-code/bookmarks/issues");
+    assert.equal(manifest.scripts.test, "lumine --test test/integration");
     // The editor runs a bundled package's suite out of node_modules, so a
-    // package that withheld spec would drop out of CI reporting success.
-    expect(manifest.files).toContain("spec");
+    // missing test directory would silently remove its integration coverage.
+    assert.ok(manifest.files.includes("test/integration"));
   });
 
   it("uses the one canonical description sentence everywhere it appears", () => {
     const readme = read("README.md").split(/\r?\n/);
-    expect(readme[0]).toBe("# bookmarks");
-    expect(readme[2]).toBe(manifest.description);
+    assert.equal(readme[0], "# bookmarks");
+    assert.equal(readme[2], manifest.description);
   });
 });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks serialization", () => {
   let workspaceElement, editorElement, editor, bookmarks;
 
@@ -7,24 +9,24 @@ describe("Bookmarks serialization", () => {
     return decorations
       .filter((decoration) => decoration.properties.class === "bookmarked")
       .filter((decoration) => decoration.properties.type === "line-number")
-      .map((decoration) => decoration.screenRange);
+      .map((decoration) => decoration.screenRange.serialize());
   };
 
-  beforeEach(async () => {
-    spyOn(window, "setImmediate").and.callFake((fn) => fn());
+  beforeEach(async (t) => {
+    t.mock.method(window, "setImmediate", (fn) => fn());
     workspaceElement = lumine.views.getView(lumine.workspace);
 
     await lumine.workspace.open("sample.js");
 
     bookmarks = (await lumine.packages.activatePackage("bookmarks")).mainModule;
 
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     editor = lumine.workspace.getActiveTextEditor();
     editorElement = lumine.views.getView(editor);
   });
 
   describe("serializing/deserializing bookmarks", () => {
-    let [editor2, editorElement2] = [];
+    let editor2, editorElement2;
 
     beforeEach(async () => {
       editor2 = await lumine.workspace.open("sample.coffee");
@@ -37,13 +39,13 @@ describe("Bookmarks serialization", () => {
       editor2.setCursorScreenPosition([4, 5]);
       lumine.commands.dispatch(editorElement2, "bookmarks:toggle-bookmark");
 
-      expect(bookmarkedRangesForEditor(editor)).toEqual([
+      assert.deepEqual(bookmarkedRangesForEditor(editor), [
         [
           [1, 2],
           [1, 2],
         ],
       ]);
-      expect(bookmarkedRangesForEditor(editor2)).toEqual([
+      assert.deepEqual(bookmarkedRangesForEditor(editor2), [
         [
           [4, 5],
           [4, 5],
@@ -56,19 +58,19 @@ describe("Bookmarks serialization", () => {
       lumine.commands.dispatch(editorElement2, "bookmarks:toggle-bookmark");
 
       // toggling the bookmark has no effect when the package is deactivated.
-      expect(bookmarkedRangesForEditor(editor)).toEqual([]);
-      expect(bookmarkedRangesForEditor(editor2)).toEqual([]);
+      assert.deepEqual(bookmarkedRangesForEditor(editor), []);
+      assert.deepEqual(bookmarkedRangesForEditor(editor2), []);
 
       bookmarks.restoreSessionState(state);
       bookmarks.activate();
 
-      expect(bookmarkedRangesForEditor(editor)).toEqual([
+      assert.deepEqual(bookmarkedRangesForEditor(editor), [
         [
           [1, 2],
           [1, 2],
         ],
       ]);
-      expect(bookmarkedRangesForEditor(editor2)).toEqual([
+      assert.deepEqual(bookmarkedRangesForEditor(editor2), [
         [
           [4, 5],
           [4, 5],
@@ -78,8 +80,8 @@ describe("Bookmarks serialization", () => {
       lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
       lumine.commands.dispatch(editorElement2, "bookmarks:toggle-bookmark");
 
-      expect(bookmarkedRangesForEditor(editor)).toEqual([]);
-      expect(bookmarkedRangesForEditor(editor2)).toEqual([]);
+      assert.deepEqual(bookmarkedRangesForEditor(editor), []);
+      assert.deepEqual(bookmarkedRangesForEditor(editor2), []);
     });
 
     it("uses each serialized entry once", () => {
@@ -87,7 +89,7 @@ describe("Bookmarks serialization", () => {
       lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
 
       const state = bookmarks.serializeSessionState();
-      expect(state[editor.id]).toBeDefined();
+      assert.notEqual(state[editor.id], undefined);
 
       bookmarks.deactivate();
       bookmarks.restoreSessionState(state);
@@ -95,8 +97,8 @@ describe("Bookmarks serialization", () => {
 
       // Otherwise a later editor landing on the same id adopts an entry meant
       // for an editor that is gone.
-      expect(bookmarks.restoredBookmarksByEditorId[editor.id]).toBeUndefined();
-      expect(state[editor.id]).toBeDefined();
+      assert.equal(bookmarks.restoredBookmarksByEditorId[editor.id], undefined);
+      assert.notEqual(state[editor.id], undefined);
     });
   });
 
@@ -115,8 +117,8 @@ describe("Bookmarks serialization", () => {
     it("writes the bookmark marker layer into the buffer's serialized state", () => {
       const state = editor.getBuffer().serialize();
 
-      expect(state.markerLayers[layerId]).toBeDefined();
-      expect(Object.keys(state.markerLayers[layerId].markersById).length).toBe(1);
+      assert.notEqual(state.markerLayers[layerId], undefined);
+      assert.equal(Object.keys(state.markerLayers[layerId].markersById).length, 1);
     });
 
     it("restores the bookmark's range and validity through a buffer round trip", async () => {
@@ -127,11 +129,11 @@ describe("Bookmarks serialization", () => {
       try {
         const marker = restored.getMarkerLayer(layerId).getMarker(markerId);
 
-        expect(marker.getRange()).toEqual([
+        assert.deepEqual(marker.getRange().serialize(), [
           [2, 4],
           [2, 4],
         ]);
-        expect(marker.isValid()).toBe(true);
+        assert.equal(marker.isValid(), true);
       } finally {
         restored.destroy();
       }
@@ -152,7 +154,7 @@ describe("Bookmarks serialization", () => {
 
       bookmarks.restoreSessionState(restore());
       bookmarks.activate();
-      expect(bookmarks.bookmarksProvider.getBookmarksForEditor(editor).length).toBe(1);
+      assert.equal(bookmarks.bookmarksProvider.getBookmarksForEditor(editor).length, 1);
 
       editor.getBuffer().delete([
         [2, 0],
@@ -161,8 +163,8 @@ describe("Bookmarks serialization", () => {
 
       // A restored marker used to keep no invalidation handler at all, so this
       // left one the gutter stops drawing and every count still reports.
-      expect(bookmarks.bookmarksProvider.getBookmarksForEditor(editor)).toEqual([]);
-      expect(bookmarkedRangesForEditor(editor)).toEqual([]);
+      assert.deepEqual(bookmarks.bookmarksProvider.getBookmarksForEditor(editor), []);
+      assert.deepEqual(bookmarkedRangesForEditor(editor), []);
     });
 
     it("drops a bookmark that was already invalid when the layer was restored", () => {
@@ -180,8 +182,8 @@ describe("Bookmarks serialization", () => {
       bookmarks.restoreSessionState(state);
       bookmarks.activate();
 
-      expect(bookmarks.bookmarksProvider.getBookmarksForEditor(editor)).toEqual([]);
-      expect(bookmarkedRangesForEditor(editor)).toEqual([]);
+      assert.deepEqual(bookmarks.bookmarksProvider.getBookmarksForEditor(editor), []);
+      assert.deepEqual(bookmarkedRangesForEditor(editor), []);
     });
   });
 });

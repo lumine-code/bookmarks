@@ -1,8 +1,10 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks provider", () => {
   let workspaceElement, editorElement, editor, bookmarks, provider;
 
-  beforeEach(async () => {
-    spyOn(window, "setImmediate").and.callFake((fn) => fn());
+  beforeEach(async (t) => {
+    t.mock.method(window, "setImmediate", (fn) => fn());
     workspaceElement = lumine.views.getView(lumine.workspace);
 
     await lumine.workspace.open("sample.js");
@@ -10,21 +12,22 @@ describe("Bookmarks provider", () => {
     bookmarks = (await lumine.packages.activatePackage("bookmarks")).mainModule;
     provider = bookmarks.bookmarksProvider;
 
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     editor = lumine.workspace.getActiveTextEditor();
     editorElement = lumine.views.getView(editor);
   });
 
   it("publishes the service the manifest declares", () => {
-    const { providedServices } = require("../package.json");
+    const { providedServices } = require("../../package.json");
 
-    expect(Object.keys(providedServices)).toEqual(["bookmarks", "background-tips.provider"]);
-    expect(providedServices.bookmarks.versions["1.0.0"]).toBe("provideBookmarks");
-    expect(providedServices["background-tips.provider"].versions["1.0.0"]).toBe(
+    assert.deepEqual(Object.keys(providedServices), ["bookmarks", "background-tips.provider"]);
+    assert.equal(providedServices.bookmarks.versions["1.0.0"], "provideBookmarks");
+    assert.equal(
+      providedServices["background-tips.provider"].versions["1.0.0"],
       "provideBackgroundTips",
     );
-    expect(typeof bookmarks.provideBookmarks).toBe("function");
-    expect(bookmarks.provideBookmarks()).toBe(provider);
+    assert.equal(typeof bookmarks.provideBookmarks, "function");
+    assert.equal(bookmarks.provideBookmarks(), provider);
   });
 
   it("reaches a consumer through the service hub", () => {
@@ -36,21 +39,21 @@ describe("Bookmarks provider", () => {
     );
 
     try {
-      expect(consumed).toBe(provider);
+      assert.equal(consumed, provider);
     } finally {
       subscription.dispose();
     }
   });
 
   it("reports an editor's bookmarks as live markers", () => {
-    expect(provider.getBookmarksForEditor(editor)).toEqual([]);
+    assert.deepEqual(provider.getBookmarksForEditor(editor), []);
 
     editor.setCursorBufferPosition([3, 4]);
     lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
 
     const markers = provider.getBookmarksForEditor(editor);
-    expect(markers.length).toBe(1);
-    expect(markers[0].getBufferRange()).toEqual([
+    assert.equal(markers.length, 1);
+    assert.deepEqual(markers[0].getBufferRange().serialize(), [
       [3, 4],
       [3, 4],
     ]);
@@ -62,8 +65,8 @@ describe("Bookmarks provider", () => {
     const mini = lumine.workspace.buildTextEditor({ mini: true });
 
     try {
-      expect(provider.getInstanceForEditor(mini)).toBeNull();
-      expect(provider.getBookmarksForEditor(mini)).toBeNull();
+      assert.equal(provider.getInstanceForEditor(mini), null);
+      assert.equal(provider.getBookmarksForEditor(mini), null);
     } finally {
       mini.destroy();
     }
@@ -80,10 +83,10 @@ describe("Bookmarks provider", () => {
 
     // A discarded observer subscription left a second instance over a second
     // marker layer, and the lookup answered with the stale, empty one.
-    expect(bookmarks.editorsBookmarks.filter((b) => b.editor === reopened).length).toBe(1);
+    assert.equal(bookmarks.editorsBookmarks.filter((b) => b.editor === reopened).length, 1);
 
     reopened.setCursorBufferPosition([1, 0]);
     lumine.commands.dispatch(reopenedElement, "bookmarks:toggle-bookmark");
-    expect(provider.getBookmarksForEditor(reopened).length).toBe(1);
+    assert.equal(provider.getBookmarksForEditor(reopened).length, 1);
   });
 });

@@ -1,13 +1,14 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 const { CompositeDisposable } = require("lumine");
 
 describe("bookmarks file opening actions", () => {
   let view, window, pane, leases;
-  const filename = path.join(__dirname, "fixtures", "sample.js");
+  const filename = path.join(__dirname, "../fixtures", "sample.js");
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const { mainModule } = await lumine.packages.activatePackage("bookmarks");
     const editor = await lumine.workspace.open(filename, { opener: "text-editor" });
     editor.setCursorBufferPosition([1, 0]);
@@ -47,30 +48,37 @@ describe("bookmarks file opening actions", () => {
     return done;
   }
 
-  it("passes the bookmarked position and captured pane to Launcher on Alt-click", async () => {
+  it("passes the bookmarked position and captured pane to Launcher on Alt-click", async (t) => {
     await lumine.packages.deactivatePackage("launcher");
-    const retired = jasmine.createSpy("retired launcher").and.resolveTo();
-    const choose = jasmine.createSpy("choose opener").and.resolveTo();
+    const retired = t.mock.fn(async () => {});
+    const choose = t.mock.fn(async () => {});
     leases.add(lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: choose }));
     const retiredEdge = lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: retired });
     retiredEdge.dispose();
-    expect((await click({ altKey: true })).status).toBe("success");
-    expect(retired).not.toHaveBeenCalled();
-    expect(choose).toHaveBeenCalledOnceWith({
-      path: filename,
-      initialLine: 1,
-      initialColumn: 0,
-      pane,
-    });
+    assert.equal((await click({ altKey: true })).status, "success");
+    assert.equal(retired.mock.callCount(), 0);
+    assert.deepEqual(
+      choose.mock.calls.map((call) => call.arguments),
+      [
+        [
+          {
+            path: filename,
+            initialLine: 1,
+            initialColumn: 0,
+            pane,
+          },
+        ],
+      ],
+    );
   });
 
   for (const modifiers of [{ shiftKey: true }, { ctrlKey: true, shiftKey: true }]) {
-    it(`selects without opening for ${modifiers.ctrlKey ? "Ctrl+Shift" : "Shift"}-click`, async () => {
+    it(`selects without opening for ${modifiers.ctrlKey ? "Ctrl+Shift" : "Shift"}-click`, async (t) => {
       const list = view.selectList;
       const selected = list.getItems()[0];
       await list.selectNone();
-      const open = spyOn(lumine.workspace, "open").and.callThrough();
-      const action = spyOn(list, "runAction").and.callThrough();
+      const open = t.mock.method(lumine.workspace, "open");
+      const action = t.mock.method(list, "runAction");
       const event = new MouseEvent("click", {
         bubbles: true,
         cancelable: true,
@@ -80,20 +88,20 @@ describe("bookmarks file opening actions", () => {
       list.getElement().querySelector('[role="option"]').dispatchEvent(event);
       await Promise.resolve();
 
-      expect(event.defaultPrevented).toBe(true);
-      expect(list.getSelectedItem()).toBe(selected);
-      expect(action).not.toHaveBeenCalled();
-      expect(open).not.toHaveBeenCalled();
-      expect(view.selectListHost.isVisible()).toBe(true);
+      assert.equal(event.defaultPrevented, true);
+      assert.equal(list.getSelectedItem(), selected);
+      assert.equal(action.mock.callCount(), 0);
+      assert.equal(open.mock.callCount(), 0);
+      assert.equal(view.selectListHost.isVisible(), true);
     });
   }
 
-  it("routes system gestures through a substitute service and drops retired providers", async () => {
+  it("routes system gestures through a substitute service and drops retired providers", async (t) => {
     await lumine.packages.deactivatePackage("open-external");
-    const workspaceOpen = spyOn(lumine.workspace, "open");
-    const open = jasmine.createSpy("open externally").and.resolveTo("");
-    const show = jasmine.createSpy("show in folder").and.resolveTo("");
-    const retired = jasmine.createSpy("retired provider").and.resolveTo("");
+    const workspaceOpen = t.mock.method(lumine.workspace, "open", () => {});
+    const open = t.mock.fn(async () => "");
+    const show = t.mock.fn(async () => "");
+    const retired = t.mock.fn(async () => "");
     const serviceHub = lumine.packages.serviceHub;
     const edge = serviceHub.provide("open-external", "1.0.0", {
       openExternal: open,
@@ -106,20 +114,29 @@ describe("bookmarks file opening actions", () => {
     });
     retiredEdge.dispose();
 
-    expect((await click({ ctrlKey: true, altKey: true })).status).toBe("success");
+    assert.equal((await click({ ctrlKey: true, altKey: true })).status, "success");
     await view.show();
-    expect((await click({ altKey: true, shiftKey: true })).status).toBe("success");
-    expect(open).toHaveBeenCalledOnceWith(filename);
-    expect(show).toHaveBeenCalledOnceWith(filename);
-    expect(retired).not.toHaveBeenCalled();
+    assert.equal((await click({ altKey: true, shiftKey: true })).status, "success");
+    assert.deepEqual(
+      open.mock.calls.map((call) => call.arguments),
+      [[filename]],
+    );
+    assert.deepEqual(
+      show.mock.calls.map((call) => call.arguments),
+      [[filename]],
+    );
+    assert.equal(retired.mock.callCount(), 0);
 
     edge.dispose();
     await view.show();
-    await expectAsync(
-      view.selectList.runAction("bookmarks:open-selected-external"),
-    ).toBeRejectedWithError("The Open External service is not available.");
-    expect(open).toHaveBeenCalledOnceWith(filename);
-    expect(workspaceOpen).not.toHaveBeenCalled();
+    await assert.rejects(view.selectList.runAction("bookmarks:open-selected-external"), {
+      message: "The Open External service is not available.",
+    });
+    assert.deepEqual(
+      open.mock.calls.map((call) => call.arguments),
+      [[filename]],
+    );
+    assert.equal(workspaceOpen.mock.callCount(), 0);
   });
 
   it("keeps an unsaved bookmark's primary navigation and makes file alternatives unavailable", async () => {
@@ -131,14 +148,15 @@ describe("bookmarks file opening actions", () => {
       [1, 0],
       [1, 1],
     ]);
-    const BookmarksView = require("../lib/bookmarks-view");
+    const BookmarksView = require("../../lib/bookmarks-view");
     view = new BookmarksView([{ editor: unsaved, markerLayer: markers }], window);
     await view.show();
-    expect((await view.selectList.runAction("bookmarks:open-selected-with")).status).toBe(
+    assert.equal(
+      (await view.selectList.runAction("bookmarks:open-selected-with")).status,
       "unavailable",
     );
-    expect((await view.selectList.confirmSelection()).status).toBe("success");
-    expect(unsaved.getSelectedBufferRange()).toEqual([
+    assert.equal((await view.selectList.confirmSelection()).status, "success");
+    assert.deepEqual(unsaved.getSelectedBufferRange().serialize(), [
       [1, 0],
       [1, 1],
     ]);
@@ -151,17 +169,19 @@ describe("bookmarks file opening actions", () => {
       ["ctrl-alt-enter", "bookmarks:open-selected-external"],
       ["alt-shift-enter", "bookmarks:show-selected-in-folder"],
     ])
-      expect(
+      assert.equal(
         lumine.keymaps.findKeyBindings({
           target: view.selectList.getQueryEditor().getElement(),
           keystrokes,
         })[0]?.command,
-      ).toBe(command);
+        command,
+      );
     for (const keystrokes of ["shift-enter", "ctrl-shift-enter"])
-      expect(
+      assert.equal(
         lumine.keymaps
           .findKeyBindings({ target: view.selectList.getQueryEditor().getElement(), keystrokes })
           .some((binding) => binding.command.startsWith("bookmarks:")),
-      ).toBe(false);
+        false,
+      );
   });
 });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks view", () => {
   let workspaceElement, editorElement, editor;
 
@@ -10,15 +12,15 @@ describe("Bookmarks view", () => {
     });
   }
 
-  beforeEach(async () => {
-    spyOn(window, "setImmediate").and.callFake((fn) => fn());
+  beforeEach(async (t) => {
+    t.mock.method(window, "setImmediate", (fn) => fn());
     workspaceElement = lumine.views.getView(lumine.workspace);
 
     await lumine.workspace.open("sample.js");
 
     await lumine.packages.activatePackage("bookmarks");
 
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     editor = lumine.workspace.getActiveTextEditor();
     editorElement = lumine.views.getView(editor);
   });
@@ -35,28 +37,35 @@ describe("Bookmarks view", () => {
       await lumine.commands.dispatch(workspaceElement, "bookmarks:view-all");
 
       const bookmarkNodes = workspaceElement.querySelectorAll(".bookmark");
-      expect(bookmarkNodes.length).toBe(3);
+      assert.equal(bookmarkNodes.length, 3);
       const list = workspaceElement.querySelector(".bookmarks-view lumine-input-dialog").getModel();
-      expect(list.getActions()).toContain(
-        jasmine.objectContaining({
-          command: "bookmarks:open-bookmark",
-          context: "item",
-          primary: true,
-          disposition: "close",
-        }),
+      assert.equal(
+        list
+          .getActions()
+          .some(
+            (action) =>
+              action.command === "bookmarks:open-bookmark" &&
+              action.context === "item" &&
+              action.primary === true &&
+              action.disposition === "close",
+          ),
+        true,
       );
-      expect(new Set(list.getItems().map((item) => list.getItemId(item))).size).toBe(3);
-      expect(bookmarkNodes[0].querySelector(".primary-line").textContent).toBe("sample.js:1");
-      expect(bookmarkNodes[0].querySelector(".secondary-line").textContent).toBe(
+      assert.equal(new Set(list.getItems().map((item) => list.getItemId(item))).size, 3);
+      assert.equal(bookmarkNodes[0].querySelector(".primary-line").textContent, "sample.js:1");
+      assert.equal(
+        bookmarkNodes[0].querySelector(".secondary-line").textContent,
         "var quicksort = function () {",
       );
-      expect(bookmarkNodes[0].querySelector(".secondary-line").classList).toContain("line-text");
-      expect(bookmarkNodes[1].querySelector(".primary-line").textContent).toBe("sample.js:3");
-      expect(bookmarkNodes[1].querySelector(".secondary-line").textContent).toBe(
+      assert.ok(bookmarkNodes[0].querySelector(".secondary-line").classList.contains("line-text"));
+      assert.equal(bookmarkNodes[1].querySelector(".primary-line").textContent, "sample.js:3");
+      assert.equal(
+        bookmarkNodes[1].querySelector(".secondary-line").textContent,
         "if (items.length <= 1) return items;",
       );
-      expect(bookmarkNodes[2].querySelector(".primary-line").textContent).toBe("sample.js:5");
-      expect(bookmarkNodes[2].querySelector(".secondary-line").textContent).toBe(
+      assert.equal(bookmarkNodes[2].querySelector(".primary-line").textContent, "sample.js:5");
+      assert.equal(
+        bookmarkNodes[2].querySelector(".secondary-line").textContent,
         "while(items.length > 0) {",
       );
     });
@@ -68,7 +77,7 @@ describe("Bookmarks view", () => {
         editor2 = await lumine.workspace.open("sample.coffee");
       });
 
-      it("sets the cursor to the location of the bookmark and activates the right editor", async () => {
+      it("sets the cursor to the location of the bookmark and activates the right editor", async (t) => {
         editor.setCursorBufferPosition([8]);
         lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
         editor.setCursorBufferPosition([0]);
@@ -79,18 +88,18 @@ describe("Bookmarks view", () => {
         const bookmarkElement = workspaceElement.querySelector(".bookmarks-view .bookmark");
         const list = bookmarkElement.closest("lumine-input-dialog").getModel();
 
-        const open = spyOn(lumine.workspace, "open").and.callThrough();
+        const open = t.mock.method(lumine.workspace, "open");
         const action = nextAction(list);
         lumine.commands.dispatch(bookmarkElement, "core:confirm");
-        expect((await action).status).toBe("success");
+        assert.equal((await action).status, "success");
 
-        expect(lumine.workspace.getActiveTextEditor()).toEqual(editor);
-        expect(editor.getCursorBufferPosition()).toEqual([8, 0]);
-        expect(open).toHaveBeenCalledTimes(1);
-        const [opened, options] = open.calls.mostRecent().args;
-        expect(opened).toBe(editor);
-        expect(options.searchAllPanes).toBeTrue();
-        expect(typeof options.signal?.aborted).toBe("boolean");
+        assert.deepEqual(lumine.workspace.getActiveTextEditor(), editor);
+        assert.deepEqual(editor.getCursorBufferPosition().toArray(), [8, 0]);
+        assert.equal(open.mock.callCount(), 1);
+        const [opened, options] = open.mock.calls.at(-1).arguments;
+        assert.equal(opened, editor);
+        assert.equal(options.searchAllPanes, true);
+        assert.equal(typeof options.signal?.aborted, "boolean");
       });
 
       it("searches for the bookmark among all panes and editors", async () => {
@@ -101,7 +110,7 @@ describe("Bookmarks view", () => {
         lumine.workspace.paneForItem(editor2).activateItem(editor2);
         const pane1 = lumine.workspace.getActivePane();
         pane1.splitRight();
-        expect(lumine.workspace.getActivePane()).not.toEqual(pane1);
+        assert.notDeepEqual(lumine.workspace.getActivePane(), pane1);
 
         await lumine.commands.dispatch(workspaceElement, "bookmarks:view-all");
 
@@ -110,10 +119,10 @@ describe("Bookmarks view", () => {
 
         const action = nextAction(list);
         lumine.commands.dispatch(bookmarkElement, "core:confirm");
-        expect((await action).status).toBe("success");
+        assert.equal((await action).status, "success");
 
-        expect(lumine.workspace.getActiveTextEditor()).toEqual(editor);
-        expect(editor.getCursorBufferPosition()).toEqual([8, 0]);
+        assert.deepEqual(lumine.workspace.getActiveTextEditor(), editor);
+        assert.deepEqual(editor.getCursorBufferPosition().toArray(), [8, 0]);
       });
     });
   });
@@ -128,15 +137,15 @@ describe("Bookmarks view", () => {
 
     it("filters on the line number the row shows", async () => {
       const list = workspaceElement.querySelector(".bookmarks-view lumine-input-dialog");
-      expect(list.querySelectorAll(".bookmark").length).toBe(2);
-      expect(list.querySelector(".primary-line").textContent).toBe("sample.js:3");
+      assert.equal(list.querySelectorAll(".bookmark").length, 2);
+      assert.equal(list.querySelector(".primary-line").textContent, "sample.js:3");
 
       // The filter carried the zero-based row while the row rendered the
       // one-based one, so the number a user reads matched nothing.
       await list.getModel().setQuery("sample.js:3");
       await lumine.views.getNextUpdatePromise();
 
-      expect(list.querySelectorAll(".bookmark").length).toBe(1);
+      assert.equal(list.querySelectorAll(".bookmark").length, 1);
     });
 
     it("declines a destroyed bookmarked editor without closing the list", async () => {
@@ -146,10 +155,13 @@ describe("Bookmarks view", () => {
       // workspace no longer has for it.
       editor.destroy();
 
-      expect((await list.getModel().confirmSelection()).status).toBe("disabled");
+      assert.equal((await list.getModel().confirmSelection()).status, "disabled");
 
-      expect(lumine.workspace.getModalPanels().some((panel) => panel.isVisible())).toBe(true);
-      expect(lumine.workspace.getActivePaneItem()).toBeUndefined();
+      assert.equal(
+        lumine.workspace.getModalPanels().some((panel) => panel.isVisible()),
+        true,
+      );
+      assert.equal(lumine.workspace.getActivePaneItem(), undefined);
     });
   });
 });

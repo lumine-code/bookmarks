@@ -1,15 +1,17 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmarks navigation", () => {
   let workspaceElement, editorElement, editor;
 
-  beforeEach(async () => {
-    spyOn(window, "setImmediate").and.callFake((fn) => fn());
+  beforeEach(async (testContext) => {
+    testContext.mock.method(window, "setImmediate", (fn) => fn());
     workspaceElement = lumine.views.getView(lumine.workspace);
 
     await lumine.workspace.open("sample.js");
 
     await lumine.packages.activatePackage("bookmarks");
 
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     editor = lumine.workspace.getActiveTextEditor();
     editorElement = lumine.views.getView(editor);
   });
@@ -19,10 +21,10 @@ describe("Bookmarks navigation", () => {
       editor.setCursorBufferPosition([5, 10]);
 
       lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-      expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 10]);
+      assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 10]);
 
       lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-      expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 10]);
+      assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 10]);
     });
 
     describe("with one bookmark", () => {
@@ -41,15 +43,21 @@ describe("Bookmarks navigation", () => {
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
 
-        expect(scrollRequests.map((request) => request.options.mode)).toEqual([[25, 25]]);
+        assert.deepEqual(
+          scrollRequests.map((request) => request.options.mode),
+          [[25, 25]],
+        );
         editor.setCursorBufferPosition([0, 0], { autoscroll: false });
         scrollRequests.length = 0;
         lumine.commands.dispatch(editorElement, "bookmarks:select-to-next-bookmark");
-        expect(editor.getSelectedBufferRange().serialize()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 0],
           [2, 0],
         ]);
-        expect(scrollRequests.map((request) => request.options.mode)).toEqual([[0, 100]]);
+        assert.deepEqual(
+          scrollRequests.map((request) => request.options.mode),
+          [[0, 100]],
+        );
         subscription.dispose();
       });
 
@@ -57,30 +65,30 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         editor.setCursorBufferPosition([5, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
       });
 
       it("jump-to-previous-bookmark jumps to the right place", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         editor.setCursorBufferPosition([5, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
       });
     });
 
@@ -105,43 +113,43 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getMarker().getBufferRange()).toEqual([
+        assert.deepEqual(editor.getLastCursor().getMarker().getBufferRange().serialize(), [
           [8, 4],
           [10, 0],
         ]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         editor.setCursorBufferPosition([11, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
       });
 
       it("jump-to-previous-bookmark finds previous bookmark", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getMarker().getBufferRange()).toEqual([
+        assert.deepEqual(editor.getLastCursor().getMarker().getBufferRange().serialize(), [
           [8, 4],
           [10, 0],
         ]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getBufferPosition()).toEqual([2, 0]);
+        assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [2, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getMarker().getBufferRange()).toEqual([
+        assert.deepEqual(editor.getLastCursor().getMarker().getBufferRange().serialize(), [
           [8, 4],
           [10, 0],
         ]);
@@ -149,7 +157,7 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([11, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
-        expect(editor.getLastCursor().getMarker().getBufferRange()).toEqual([
+        assert.deepEqual(editor.getLastCursor().getMarker().getBufferRange().serialize(), [
           [8, 4],
           [10, 0],
         ]);
@@ -162,10 +170,10 @@ describe("Bookmarks navigation", () => {
       editor.setCursorBufferPosition([5, 10]);
 
       lumine.commands.dispatch(editorElement, "bookmarks:select-to-next-bookmark");
-      expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 10]);
+      assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 10]);
 
       lumine.commands.dispatch(editorElement, "bookmarks:select-to-previous-bookmark");
-      expect(editor.getLastCursor().getBufferPosition()).toEqual([5, 10]);
+      assert.deepEqual(editor.getLastCursor().getBufferPosition().toArray(), [5, 10]);
     });
 
     describe("with one bookmark", () => {
@@ -178,7 +186,7 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:select-to-next-bookmark");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 0],
           [2, 0],
         ]);
@@ -188,9 +196,10 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([4, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:select-to-next-bookmark");
-        expect(editor.getSelectedBufferRange()).toEqual([
-          [4, 0],
+        assert.equal(editor.getLastSelection().isReversed(), true);
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [2, 0],
+          [4, 0],
         ]);
       });
 
@@ -198,9 +207,10 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([4, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:select-to-previous-bookmark");
-        expect(editor.getSelectedBufferRange()).toEqual([
-          [4, 0],
+        assert.equal(editor.getLastSelection().isReversed(), true);
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [2, 0],
+          [4, 0],
         ]);
       });
 
@@ -208,7 +218,7 @@ describe("Bookmarks navigation", () => {
         editor.setCursorBufferPosition([0, 0]);
 
         lumine.commands.dispatch(editorElement, "bookmarks:select-to-previous-bookmark");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 0],
           [2, 0],
         ]);
@@ -233,7 +243,7 @@ describe("Bookmarks navigation", () => {
 
       lumine.commands.dispatch(editorElement, "bookmarks:jump-to-next-bookmark");
 
-      expect(editor.getSelectedBufferRange()).toEqual([
+      assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [8, 0],
         [8, 0],
       ]);
@@ -250,7 +260,7 @@ describe("Bookmarks navigation", () => {
 
       lumine.commands.dispatch(editorElement, "bookmarks:jump-to-previous-bookmark");
 
-      expect(editor.getSelectedBufferRange()).toEqual([
+      assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [5, 0],
         [5, 0],
       ]);
@@ -268,7 +278,7 @@ describe("Bookmarks navigation", () => {
 
       // The second press used to collapse the selection onto the first
       // bookmark, so it alternated instead of reaching past one.
-      expect(reached).toEqual([
+      assert.deepEqual(reached, [
         [
           [0, 0],
           [2, 0],
@@ -290,11 +300,11 @@ describe("Bookmarks navigation", () => {
 
       lumine.commands.dispatch(editorElement, "bookmarks:select-to-previous-bookmark");
 
-      expect(editor.getSelectedBufferRange()).toEqual([
+      assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [5, 0],
         [9, 0],
       ]);
-      expect(editor.getLastSelection().isReversed()).toBe(true);
+      assert.equal(editor.getLastSelection().isReversed(), true);
     });
 
     it("selects to the near edge of a multi-row bookmark", () => {
@@ -308,7 +318,7 @@ describe("Bookmarks navigation", () => {
       lumine.commands.dispatch(editorElement, "bookmarks:select-to-next-bookmark");
 
       // The far edge swallowed the bookmark rather than reaching it.
-      expect(editor.getSelectedBufferRange()).toEqual([
+      assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [2, 0],
         [8, 4],
       ]);

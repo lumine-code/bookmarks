@@ -1,19 +1,23 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { TextBuffer } = require("lumine");
 
 describe("bounded bookmark previews", () => {
-  it("shows a bounded, marked excerpt around the bookmarked column", () => {
+  it("shows a bounded, marked excerpt around the bookmarked column", (t) => {
     const buffer = new TextBuffer({ text: "x".repeat(100000) + "TARGET" + "y".repeat(100000) });
     const marker = buffer.markPosition([0, 100000]);
     try {
-      spyOn(buffer, "lineForRow").and.throwError("whole bookmark line");
-      const text = require("../lib/line-preview")(
+      t.mock.method(buffer, "lineForRow", () => {
+        throw new Error("whole bookmark line");
+      });
+      const text = require("../../lib/line-preview")(
         { getBuffer: () => buffer },
         { getStartBufferPosition: () => marker.getStartPosition() },
       );
-      expect(text.length).toBeLessThanOrEqual(1028);
-      expect(text).toContain("TARGET");
-      expect(text.startsWith("…")).toBeTrue();
-      expect(text.endsWith("…")).toBeTrue();
+      assert.ok(text.length <= 1028);
+      assert.ok(text.includes("TARGET"));
+      assert.equal(text.startsWith("…"), true);
+      assert.equal(text.endsWith("…"), true);
     } finally {
       marker.destroy();
       buffer.destroy();
@@ -24,20 +28,21 @@ describe("bounded bookmark previews", () => {
     const buffer = new TextBuffer({ text: "  short line  \n" + "😀".repeat(3000) });
     const first = buffer.markPosition([0, 3]);
     const second = buffer.markPosition([1, 1001]);
-    const preview = require("../lib/line-preview");
+    const preview = require("../../lib/line-preview");
     try {
-      expect(
+      assert.equal(
         preview(
           { getBuffer: () => buffer },
           { getStartBufferPosition: () => first.getStartPosition() },
         ),
-      ).toBe("short line");
+        "short line",
+      );
       const text = preview(
         { getBuffer: () => buffer },
         { getStartBufferPosition: () => second.getStartPosition() },
       );
-      expect(text.startsWith("…😀")).toBeTrue();
-      expect(text.endsWith("😀…")).toBeTrue();
+      assert.equal(text.startsWith("…😀"), true);
+      assert.equal(text.endsWith("😀…"), true);
     } finally {
       first.destroy();
       second.destroy();

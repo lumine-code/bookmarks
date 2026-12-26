@@ -1,3 +1,5 @@
+const { describe, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bookmark navigation presentation lifetime", () => {
   let view;
 
@@ -6,9 +8,9 @@ describe("Bookmark navigation presentation lifetime", () => {
     await lumine.workspace.discardEditorWindows();
   });
 
-  it("selects a bookmark in the focused window without native show or focus", async () => {
+  it("selects a bookmark in the focused window without native show or focus", async (t) => {
     const workspace = lumine.workspace;
-    jasmine.attachToDOM(workspace.getElement());
+    globalThis.attachToDOM(workspace.getElement());
     const editor = await workspace.open();
     editor.setText("one\ntwo\n");
     const marker = editor.markBufferRange([
@@ -16,20 +18,20 @@ describe("Bookmark navigation presentation lifetime", () => {
       [1, 3],
     ]);
     const window = workspace.getMainWindow();
-    spyOn(workspace, "getFocusedWindow").and.returnValue(window);
-    const BookmarksView = require("../lib/bookmarks-view");
+    t.mock.method(workspace, "getFocusedWindow", () => window);
+    const BookmarksView = require("../../lib/bookmarks-view");
     view = new BookmarksView([], window);
-    const show = spyOn(window, "show").and.resolveTo();
-    const focus = spyOn(window, "focus").and.resolveTo();
+    const show = t.mock.method(window, "show", async () => {});
+    const focus = t.mock.method(window, "focus", async () => {});
     await view.openBookmark({ editor, marker });
-    expect(show).not.toHaveBeenCalled();
-    expect(focus).not.toHaveBeenCalled();
-    expect(editor.getSelectedText()).toBe("two");
+    assert.equal(show.mock.callCount(), 0);
+    assert.equal(focus.mock.callCount(), 0);
+    assert.equal(editor.getSelectedText(), "two");
   });
 
   it("keeps the picker destination in its original window when its pane is detached", async () => {
     const workspace = lumine.workspace;
-    jasmine.attachToDOM(workspace.getElement());
+    globalThis.attachToDOM(workspace.getElement());
     const editor = await workspace.open(__filename, { opener: "text-editor" });
     const main = workspace.getMainWindow();
     const pane = workspace.paneForItem(editor).splitRight({ activate: true });
@@ -38,14 +40,15 @@ describe("Bookmark navigation presentation lifetime", () => {
       [0, 0],
       [0, 0],
     ]);
-    const BookmarksView = require("../lib/bookmarks-view");
+    const BookmarksView = require("../../lib/bookmarks-view");
     view = new BookmarksView([], main);
     await view.show();
-    expect(view.fileTarget({ editor, marker }).pane).toBe(pane);
+    assert.equal(view.fileTarget({ editor, marker }).pane, pane);
     const extra = await workspace.detachPane(pane);
     try {
-      expect(pane.getContainer().getWindow()).toBe(extra);
-      expect(view.fileTarget({ editor, marker }).pane).toBe(
+      assert.equal(pane.getContainer().getWindow(), extra);
+      assert.equal(
+        view.fileTarget({ editor, marker }).pane,
         main.getEditorContainer().getActivePane(),
       );
     } finally {
@@ -54,9 +57,9 @@ describe("Bookmark navigation presentation lifetime", () => {
   });
 
   for (const showGainsFocus of [false, true]) {
-    it(`navigates to a bookmark in another window when show ${showGainsFocus ? "gains" : "preserves"} focus`, async () => {
+    it(`navigates to a bookmark in another window when show ${showGainsFocus ? "gains" : "preserves"} focus`, async (t) => {
       const workspace = lumine.workspace;
-      jasmine.attachToDOM(workspace.getElement());
+      globalThis.attachToDOM(workspace.getElement());
       const editor = await workspace.open();
       editor.setText("one\ntwo\n");
       const marker = editor.markBufferRange([
@@ -68,25 +71,25 @@ describe("Bookmark navigation presentation lifetime", () => {
       await workspace.movePaneItem(editor, {
         targetPane: extra.getEditorContainer().getActivePane(),
       });
-      const activeWindow = spyOn(workspace, "getFocusedWindow").and.returnValue(main);
-      const BookmarksView = require("../lib/bookmarks-view");
+      const activeWindow = t.mock.method(workspace, "getFocusedWindow", () => main);
+      const BookmarksView = require("../../lib/bookmarks-view");
       view = new BookmarksView([], main);
-      const show = spyOn(extra, "show").and.callFake(async () => {
-        if (showGainsFocus) activeWindow.and.returnValue(extra);
+      const show = t.mock.method(extra, "show", async () => {
+        if (showGainsFocus) activeWindow.mock.mockImplementation(() => extra);
       });
-      const focus = spyOn(extra, "focus").and.resolveTo();
+      const focus = t.mock.method(extra, "focus", async () => {});
 
       await view.openBookmark({ editor, marker });
 
-      expect(show).toHaveBeenCalledTimes(1);
-      expect(focus).toHaveBeenCalledTimes(showGainsFocus ? 0 : 1);
-      expect(editor.getSelectedText()).toBe("two");
+      assert.equal(show.mock.callCount(), 1);
+      assert.equal(focus.mock.callCount(), showGainsFocus ? 0 : 1);
+      assert.equal(editor.getSelectedText(), "two");
     });
   }
 
   for (const stage of ["show", "focus"]) {
-    it(`cancels navigation if its editor moves while native ${stage} is pending`, async () => {
-      jasmine.attachToDOM(lumine.workspace.getElement());
+    it(`cancels navigation if its editor moves while native ${stage} is pending`, async (t) => {
+      globalThis.attachToDOM(lumine.workspace.getElement());
       const editor = await lumine.workspace.open();
       editor.setText("one\ntwo\n");
       editor.setCursorBufferPosition([0, 0]);
@@ -96,15 +99,15 @@ describe("Bookmark navigation presentation lifetime", () => {
       ]);
       const main = lumine.workspace.getMainWindow();
       const extra = await lumine.workspace.openEditorWindow({ show: false });
-      spyOn(lumine.workspace, "getFocusedWindow").and.returnValue(null);
-      const BookmarksView = require("../lib/bookmarks-view");
+      t.mock.method(lumine.workspace, "getFocusedWindow", () => null);
+      const BookmarksView = require("../../lib/bookmarks-view");
       view = new BookmarksView([], main);
       let entered, release;
       const pending = new Promise((resolve) => (entered = resolve));
       const gate = new Promise((resolve) => (release = resolve));
-      const focus = spyOn(main, "focus").and.resolveTo();
-      const show = spyOn(main, "show").and.resolveTo();
-      (stage === "show" ? show : focus).and.callFake(() => {
+      const focus = t.mock.method(main, "focus", async () => {});
+      const show = t.mock.method(main, "show", async () => {});
+      (stage === "show" ? show : focus).mock.mockImplementation(() => {
         entered();
         return gate;
       });
@@ -115,13 +118,13 @@ describe("Bookmark navigation presentation lifetime", () => {
       });
       release();
       await opening;
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 0]);
-      if (stage === "show") expect(focus).not.toHaveBeenCalled();
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 0]);
+      if (stage === "show") assert.equal(focus.mock.callCount(), 0);
     });
 
-    it(`leaves an unrelated window focused when native ${stage} finishes late`, async () => {
+    it(`leaves an unrelated window focused when native ${stage} finishes late`, async (t) => {
       const workspace = lumine.workspace;
-      jasmine.attachToDOM(workspace.getElement());
+      globalThis.attachToDOM(workspace.getElement());
       const editor = await workspace.open();
       editor.setText("one\ntwo\n");
       editor.setCursorBufferPosition([0, 0]);
@@ -131,14 +134,14 @@ describe("Bookmark navigation presentation lifetime", () => {
       ]);
       const target = workspace.getMainWindow();
       const unrelated = await workspace.openEditorWindow({ show: false });
-      const actualFocus = spyOn(workspace, "getFocusedWindow").and.returnValue(null);
-      const BookmarksView = require("../lib/bookmarks-view");
+      const actualFocus = t.mock.method(workspace, "getFocusedWindow", () => null);
+      const BookmarksView = require("../../lib/bookmarks-view");
       view = new BookmarksView([], target);
       const entered = Promise.withResolvers();
       const gate = Promise.withResolvers();
-      const focus = spyOn(target, "focus").and.resolveTo();
-      const show = spyOn(target, "show").and.resolveTo();
-      (stage === "show" ? show : focus).and.callFake(() => {
+      const focus = t.mock.method(target, "focus", async () => {});
+      const show = t.mock.method(target, "show", async () => {});
+      (stage === "show" ? show : focus).mock.mockImplementation(() => {
         entered.resolve();
         return gate.promise;
       });
@@ -151,14 +154,14 @@ describe("Bookmark navigation presentation lifetime", () => {
             throw new Error(`Bookmark navigation finished before native ${stage}`);
           }),
         ]);
-        actualFocus.and.returnValue(unrelated);
+        actualFocus.mock.mockImplementation(() => unrelated);
       } finally {
         gate.resolve();
         await opening;
       }
 
-      expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 0]);
-      if (stage === "show") expect(focus).not.toHaveBeenCalled();
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 0]);
+      if (stage === "show") assert.equal(focus.mock.callCount(), 0);
     });
   }
 });
