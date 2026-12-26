@@ -57,19 +57,16 @@ describe("bookmarks file opening actions", () => {
     retiredEdge.dispose();
     assert.equal((await click({ altKey: true })).status, "success");
     assert.equal(retired.mock.callCount(), 0);
-    assert.deepEqual(
-      choose.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(choose), [
       [
-        [
-          {
-            path: filename,
-            initialLine: 1,
-            initialColumn: 0,
-            pane,
-          },
-        ],
+        {
+          path: filename,
+          initialLine: 1,
+          initialColumn: 0,
+          pane,
+        },
       ],
-    );
+    ]);
   });
 
   for (const modifiers of [{ shiftKey: true }, { ctrlKey: true, shiftKey: true }]) {
@@ -117,14 +114,8 @@ describe("bookmarks file opening actions", () => {
     assert.equal((await click({ ctrlKey: true, altKey: true })).status, "success");
     await view.show();
     assert.equal((await click({ altKey: true, shiftKey: true })).status, "success");
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
-      [[filename]],
-    );
-    assert.deepEqual(
-      show.mock.calls.map((call) => call.arguments),
-      [[filename]],
-    );
+    assert.deepEqual(globalThis.callArgs(open), [[filename]]);
+    assert.deepEqual(globalThis.callArgs(show), [[filename]]);
     assert.equal(retired.mock.callCount(), 0);
 
     edge.dispose();
@@ -132,10 +123,7 @@ describe("bookmarks file opening actions", () => {
     await assert.rejects(view.selectList.runAction("bookmarks:open-selected-external"), {
       message: "The Open External service is not available.",
     });
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
-      [[filename]],
-    );
+    assert.deepEqual(globalThis.callArgs(open), [[filename]]);
     assert.equal(workspaceOpen.mock.callCount(), 0);
   });
 
