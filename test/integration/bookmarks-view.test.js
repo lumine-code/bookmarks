@@ -1,5 +1,7 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
+
 describe("Bookmarks view", () => {
   let workspaceElement, editorElement, editor;
 
@@ -146,6 +148,29 @@ describe("Bookmarks view", () => {
       await lumine.views.getNextUpdatePromise();
 
       assert.equal(list.querySelectorAll(".bookmark").length, 1);
+    });
+
+    it("keeps directory digits out of the line number and still searches paths and previews", async (t) => {
+      const view = lumine.packages.getActivePackage("bookmarks").mainModule.bookmarksView;
+      const refresh = t.mock.method(view, "refresh");
+      const directory = globalThis.createTempDirectory("chapter-3-");
+      const file = path.join(directory, "sample.js");
+      editor.getBuffer().setPath(file);
+      await refresh.mock.calls.at(-1).result;
+
+      const list = view.selectList;
+      const labels = async (query) => {
+        await list.setQuery(query);
+        await lumine.views.getNextUpdatePromise();
+        return Array.from(
+          list.getElement().querySelectorAll(".primary-line"),
+          (row) => row.textContent,
+        );
+      };
+      assert.deepEqual(await labels("sample.js:3"), ["sample.js:3"]);
+      assert.deepEqual(await labels(file + ":7"), ["sample.js:7"]);
+      assert.deepEqual((await labels("chapter-3")).sort(), ["sample.js:3", "sample.js:7"]);
+      assert.deepEqual(await labels("right.push"), ["sample.js:7"]);
     });
 
     it("declines a destroyed bookmarked editor without closing the list", async () => {
