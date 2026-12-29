@@ -28,6 +28,29 @@ describe("Bookmarks view", () => {
   });
 
   describe("browsing bookmarks", () => {
+    it("orders documents with the sorting service while keeping lines in buffer order", async (t) => {
+      editor.setCursorBufferPosition([4]);
+      lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
+      editor.setCursorBufferPosition([0]);
+      lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
+      const other = await lumine.workspace.open("other.js");
+      lumine.commands.dispatch(other.getElement(), "bookmarks:toggle-bookmark");
+      const lease = lumine.packages.serviceHub.provide("tree-view.sorting", "1.1.0", {
+        onDidChange: () => ({ dispose() {} }),
+        sortProjectPaths: async (items, { getPath }) => {
+          assert.deepEqual(items.map(getPath), [editor.getPath(), other.getPath()]);
+          return items.toReversed();
+        },
+      });
+      t.after(() => lease.dispose());
+      await lumine.commands.dispatch(workspaceElement, "bookmarks:view-all");
+      const list = workspaceElement.querySelector(".bookmarks-view lumine-input-dialog").getModel();
+      assert.deepEqual(
+        list.getItems().map((item) => item.primary),
+        ["other.js:1", "sample.js:1", "sample.js:5"],
+      );
+    });
+
     it("displays a select list of all bookmarks", async () => {
       editor.setCursorBufferPosition([0]);
       lumine.commands.dispatch(editorElement, "bookmarks:toggle-bookmark");
