@@ -18,10 +18,10 @@ lumine-text-editor {
    * other. Center the smaller glyph in the row's line box instead of relying
    * on its inline static position, which places it above the line number. */
   .gutter .line-number.bookmarked::before {
-    font-family: "Octicons Regular";
+    font-family: var(--icon-glyph-font);
     font-weight: normal;
     font-style: normal;
-    content: "\f07b";
+    content: var(--icon-glyph-bookmark);
     color: var(--bookmarks-marker-color, #09c);
     display: inline-block;
     position: absolute;
